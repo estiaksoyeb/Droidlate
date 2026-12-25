@@ -4,12 +4,9 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,19 +74,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import com.droidlate.app.R
 import com.droidlate.app.core.model.IngestionState
 import com.droidlate.app.core.model.ProjectInfo
 import com.droidlate.app.core.model.UserProfile
+import com.droidlate.app.ui.components.DroidlateLogo
 import com.droidlate.app.ui.components.EmptyOrLoadingState
 import com.droidlate.app.ui.components.LargeTopBar
 import com.droidlate.app.ui.components.MetaChip
@@ -119,21 +113,6 @@ fun HomeScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
 
-    val appIconBitmap: ImageBitmap? = remember(context) {
-        try {
-            val drawable = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-                ?: context.packageManager.getApplicationIcon(context.packageName)
-            val w = drawable.intrinsicWidth.coerceAtLeast(108)
-            val h = drawable.intrinsicHeight.coerceAtLeast(108)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, w, h)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
-        } catch (_: Throwable) {
-            null
-        }
-    }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -151,28 +130,11 @@ fun HomeScreen(
             LargeTopBar(
                 title = String.format("Droidlate"),
                 leading = {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (appIconBitmap != null) {
-                            Image(
-                                bitmap = appIconBitmap,
-                                contentDescription = "Droidlate Logo",
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Translate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                    DroidlateLogo(
+                        dTint = MaterialTheme.colorScheme.primary,
+                        width = 40.dp,
+                        height = 33.dp,
+                    )
                 },
                 actions = {
                     FilledIconButton(
@@ -186,6 +148,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Default.AccountCircle, contentDescription = "Translator Profile", modifier = Modifier.size(22.dp))
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     FilledIconButton(
                         onClick = { showHelpDialog = true },
                         shape = CircleShape,
@@ -687,37 +650,18 @@ fun HelpInstructionRow(step: String, title: String, detail: String) {
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val appIconBitmap: ImageBitmap? = remember(context) {
-        try {
-            val drawable = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-                ?: context.packageManager.getApplicationIcon(context.packageName)
-            val w = drawable.intrinsicWidth.coerceAtLeast(108)
-            val h = drawable.intrinsicHeight.coerceAtLeast(108)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, w, h)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
-        } catch (_: Throwable) {
-            null
-        }
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = DroidlateShapes.BottomSheet,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (appIconBitmap != null) {
-                    Image(
-                        bitmap = appIconBitmap,
-                        contentDescription = "Droidlate Logo",
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                }
+                DroidlateLogo(
+                    dTint = MaterialTheme.colorScheme.primary,
+                    width = 30.dp,
+                    height = 25.dp,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Text("About Droidlate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         },

@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="24dp"
+    android:viewportWidth="616"
+    android:viewportHeight="502">
+    <!-- Mint "L" of the Droidlate monogram, same crop as ic_droid_d. -->
+    <group android:translateX="-194" android:translateY="-248">
+        <path
+            android:fillColor="#FF4FE3B5"
+            android:pathData="M588,345L642,345Q664,345 664,367L664,648Q664,658 674,658L788,658Q810,658 810,680L810,728Q810,750 788,750L588,750Q566,750 566,728L566,367Q566,345 588,345z" />
+    </group>
+</vector>

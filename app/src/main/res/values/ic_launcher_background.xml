@@ -1,3 +1,4 @@
 <resources>
-  <color name="ic_launcher_background">#fafafa</color>
+    <!-- Matches the app's lavender primary (primaryLight #6750A4) -->
+    <color name="ic_launcher_background">#6750A4</color>
 </resources>

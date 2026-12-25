@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1000"
+    android:viewportHeight="1000">
+    <!-- Adaptive icon foreground: Droidlate "DL" monogram scaled to 0.75
+         around the centre so it stays inside the circular mask. -->
+    <group
+        android:name="logo"
+        android:pivotX="500"
+        android:pivotY="500"
+        android:scaleX="0.75"
+        android:scaleY="0.75">
+        <!-- Antennae -->
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M252,276L306,386" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M252,248a28,28 0,1 0,0 56a28,28 0,1 0,0 -56z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M492,276L430,396" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M492,248a28,28 0,1 0,0 56a28,28 0,1 0,0 -56z" />
+
+        <!-- Droid "D" with speech-bubble tail and transparent eye cut-outs -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M252,345L355,345C470,345 532,422 532,547C532,675 470,750 355,750L196,750Q187,750 195,742Q220,722 220,688L220,377C220,358 234,345 252,345zM360,507a36,48 0,1 0 -72,0a36,48 0,1 0 72,0zM484,507a36,48 0,1 0 -72,0a36,48 0,1 0 72,0z" />
+
+        <!-- Mint "L" -->
+        <path
+            android:fillColor="#FF4FE3B5"
+            android:pathData="M588,345L642,345Q664,345 664,367L664,648Q664,658 674,658L788,658Q810,658 810,680L810,728Q810,750 788,750L588,750Q566,750 566,728L566,367Q566,345 588,345z" />
+    </group>
+</vector>
