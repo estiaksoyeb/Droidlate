@@ -308,9 +308,8 @@ fun PluralGroupCard(
     Surface(
         shape = DroidlateShapes.Card,
         color = scheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(

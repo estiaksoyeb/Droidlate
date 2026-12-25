@@ -241,14 +241,28 @@ private fun surfacePill(
 fun TonalCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = DroidlateShapes.Card,
-        color = containerColor,
-    ) {
-        content()
+    // Surface's own clickable clips the ripple/state layer to `shape`; a
+    // Modifier.clickable on the outside would draw a square highlight.
+    if (onClick != null) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = DroidlateShapes.Card,
+            color = containerColor,
+            onClick = onClick,
+        ) {
+            content()
+        }
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = DroidlateShapes.Card,
+            color = containerColor,
+        ) {
+            content()
+        }
     }
 }
 

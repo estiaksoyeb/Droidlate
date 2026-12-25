@@ -482,7 +482,7 @@ fun RecentProjectItem(
         .format(Date(project.lastOpenedTimestamp))
 
     TonalCard(
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(

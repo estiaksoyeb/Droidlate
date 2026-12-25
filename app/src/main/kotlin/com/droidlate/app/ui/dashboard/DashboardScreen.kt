@@ -693,7 +693,7 @@ fun LanguageCardItem(
     val tileContainer = if (complete) status.greenBg else scheme.primaryContainer
 
     TonalCard(
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
         containerColor = container,
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
