@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -41,11 +41,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,12 +52,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,13 +79,18 @@ import androidx.compose.ui.window.DialogProperties
 import com.droidlate.app.core.model.StringEntry
 import com.droidlate.app.core.model.SuggestionItem
 import com.droidlate.app.core.util.PlaceholderValidator
-
-import com.droidlate.app.ui.theme.StatusGreen
-import com.droidlate.app.ui.theme.StatusRed
-import com.droidlate.app.ui.theme.StatusYellow
+import com.droidlate.app.ui.components.EmptyOrLoadingState
+import com.droidlate.app.ui.components.LargeTopBar
+import com.droidlate.app.ui.components.MetaChip
+import com.droidlate.app.ui.components.SearchField
+import com.droidlate.app.ui.components.SelectableChip
+import com.droidlate.app.ui.components.SlimProgressBar
+import com.droidlate.app.ui.components.StatusPill
+import com.droidlate.app.ui.components.safeBottomInset
+import com.droidlate.app.ui.theme.DroidlateShapes
+import com.droidlate.app.ui.theme.LocalStatusColors
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
     projectId: String = "",
@@ -134,152 +133,128 @@ fun EditorScreen(
     val progress = if (totalCount > 0) ((totalCount - untranslatedCount) * 100) / totalCount else 100
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = langFolder,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "$progress% translated ($untranslatedCount remaining)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            LargeTopBar(
+                title = langFolder,
+                subtitle = "$progress% translated · $untranslatedCount remaining",
+                onBack = onNavigateBack,
                 actions = {
                     IconButton(onClick = { showEditorHelpDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.HelpOutline,
                             contentDescription = "Translation & QA Guide",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.secondary,
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
             )
-        }
+        },
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .safeBottomInset(),
         ) {
-            // Filter Categories Row
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                items(FilterCategory.entries) { cat ->
-                    val count = when (cat) {
-                        FilterCategory.ALL -> strings.size
-                        FilterCategory.UNTRANSLATED -> strings.count { it.status == "untranslated" }
-                        FilterCategory.OUTDATED -> strings.count { it.status == "outdated" }
-                        FilterCategory.WARNINGS -> strings.count { it.status == "warnings" }
-                        FilterCategory.ORPHANED -> strings.count { it.status == "orphaned" }
-                        FilterCategory.READONLY -> strings.count { it.status == "readonly" }
-                    }
+            // Progress + filters
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                SlimProgressBar(progress = progress / 100f, height = 8)
+                Spacer(Modifier.height(12.dp))
 
-                    FilterChip(
-                        selected = selectedFilter == cat,
-                        onClick = { viewModel.setFilter(cat) },
-                        label = { Text("${cat.label} ($count)") }
-                    )
-                }
-            }
-
-            // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.setSearchQuery(it) },
-                placeholder = { Text("Search key or text...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear")
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(FilterCategory.entries) { cat ->
+                        val count = when (cat) {
+                            FilterCategory.ALL -> strings.size
+                            FilterCategory.UNTRANSLATED -> strings.count { it.status == "untranslated" }
+                            FilterCategory.OUTDATED -> strings.count { it.status == "outdated" }
+                            FilterCategory.WARNINGS -> strings.count { it.status == "warnings" }
+                            FilterCategory.ORPHANED -> strings.count { it.status == "orphaned" }
+                            FilterCategory.READONLY -> strings.count { it.status == "readonly" }
                         }
+                        SelectableChip(
+                            selected = selectedFilter == cat,
+                            onClick = { viewModel.setFilter(cat) },
+                            label = cat.label,
+                            count = count,
+                        )
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp)
-            )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                SearchField(
+                    value = searchQuery,
+                    onValueChange = { viewModel.setSearchQuery(it) },
+                    placeholder = "Search key or text...",
+                    leadingIcon = Icons.Default.Search,
+                    trailing = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setSearchQuery("") }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
+                )
+            }
 
             // Content Area
             if (isLoading && strings.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
+            } else if (filteredItems.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyOrLoadingState(
+                        icon = Icons.Default.Search,
+                        title = if (searchQuery.isNotEmpty()) "No matching strings" else "No strings in this category",
+                        message = "Try a different filter or search term.",
+                        pulsing = false,
+                    )
+                }
             } else {
-                if (filteredItems.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) "No matching strings" else "No strings in this category",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        item { Spacer(modifier = Modifier.height(4.dp)) }
-
-                        items(filteredItems, key = { it.key }) { item ->
-                            when (item) {
-                                is EditorItem.SingleString -> {
-                                    StringEditorCard(
-                                        entry = item.entry,
-                                        suggestions = suggestionsMap[item.entry.key] ?: emptyList(),
-                                        onRequestSuggestions = { viewModel.fetchSuggestions(item.entry.key, item.entry.source) },
-                                        onSave = { newTranslation ->
-                                            viewModel.saveTranslation(item.entry.key, newTranslation, item.entry.sourceHash) {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar("Saved '${item.entry.key}'", duration = SnackbarDuration.Short)
-                                                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(filteredItems, key = { it.key }) { item ->
+                        when (item) {
+                            is EditorItem.SingleString -> {
+                                StringEditorCard(
+                                    entry = item.entry,
+                                    suggestions = suggestionsMap[item.entry.key] ?: emptyList(),
+                                    onRequestSuggestions = { viewModel.fetchSuggestions(item.entry.key, item.entry.source) },
+                                    onSave = { newTranslation ->
+                                        viewModel.saveTranslation(item.entry.key, newTranslation, item.entry.sourceHash) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Saved '${item.entry.key}'", duration = SnackbarDuration.Short)
                                             }
-                                        },
-                                        onPrune = {
-                                            viewModel.pruneString(item.entry.key) {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar("Pruned '${item.entry.key}'", duration = SnackbarDuration.Short)
-                                                }
-                                            }
-                                        },
-                                        onToggleIgnoreWarning = { key, ignore ->
-                                            viewModel.toggleWarningSuppression(key, ignore)
                                         }
-                                    )
-                                }
-                                is EditorItem.PluralGroup -> {
-                                    PluralGroupCard(
-                                        group = item,
-                                        onClick = { activePluralBaseKey = item.baseKey }
-                                    )
-                                }
+                                    },
+                                    onPrune = {
+                                        viewModel.pruneString(item.entry.key) {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Pruned '${item.entry.key}'", duration = SnackbarDuration.Short)
+                                            }
+                                        }
+                                    },
+                                    onToggleIgnoreWarning = { key, ignore ->
+                                        viewModel.toggleWarningSuppression(key, ignore)
+                                    },
+                                )
+                            }
+                            is EditorItem.PluralGroup -> {
+                                PluralGroupCard(
+                                    group = item,
+                                    onClick = { activePluralBaseKey = item.baseKey },
+                                )
                             }
                         }
-
-                        item { Spacer(modifier = Modifier.height(24.dp)) }
                     }
                 }
             }
@@ -313,7 +288,7 @@ fun EditorScreen(
             },
             onToggleIgnoreWarning = { key, ignore ->
                 viewModel.toggleWarningSuppression(key, ignore)
-            }
+            },
         )
     }
 
@@ -327,56 +302,50 @@ fun PluralGroupCard(
     group: EditorItem.PluralGroup,
     onClick: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    val scheme = MaterialTheme.colorScheme
+    val status = LocalStatusColors.current
+
+    Surface(
+        shape = DroidlateShapes.Card,
+        color = scheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = group.baseKey,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
 
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = "PLURAL · ${group.totalCount} forms",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                StatusPill(
+                    text = "PLURAL · ${group.totalCount} forms",
+                    color = scheme.primary,
+                    backgroundColor = scheme.primaryContainer,
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // English source reference preview
             Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
+                color = scheme.surfaceContainerHigh,
+                shape = DroidlateShapes.Inner,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "English Source Forms:",
+                        text = "English Source Forms",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
+                        color = scheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     group.entries.take(3).forEach { entry ->
                         val qty = entry.key.substringAfter("#plural#", "other")
@@ -384,14 +353,14 @@ fun PluralGroupCard(
                             text = "• $qty: ${entry.source}",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (group.entries.size > 3) {
                         Text(
                             text = "+ ${group.entries.size - 3} more forms...",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = scheme.primary,
                         )
                     }
                 }
@@ -399,34 +368,32 @@ fun PluralGroupCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Action Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 val translatedCount = group.entries.count { it.status == "translated" }
                 Text(
                     text = "$translatedCount/${group.totalCount} forms translated",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (group.isAllTranslated) StatusGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
+                    color = if (group.isAllTranslated) status.green else scheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
                 )
 
-                Button(
+                FilledTonalButton(
                     onClick = onClick,
-                    shape = RoundedCornerShape(8.dp)
+                    shape = DroidlateShapes.Pill,
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Edit Plurals")
+                    Text("Edit Plurals", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PluralEditorDialog(
     baseKey: String,
@@ -445,99 +412,72 @@ fun PluralEditorDialog(
     ) {
         val translatedCount = entries.count { it.status == "translated" }
         var showPluralHelp by remember { mutableStateOf(false) }
+        val status = LocalStatusColors.current
 
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = baseKey,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "$translatedCount/${entries.size} forms translated",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
-                        }
-                    },
+                LargeTopBar(
+                    title = baseKey,
+                    subtitle = "$translatedCount/${entries.size} forms translated",
+                    onBack = onDismiss,
                     actions = {
                         IconButton(onClick = { showPluralHelp = true }) {
                             Icon(
                                 imageVector = Icons.Default.HelpOutline,
                                 contentDescription = "Plural Rules Guide",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.secondary,
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
                 )
-            }
+            },
         ) { paddingValues ->
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .safeBottomInset(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
-
-                // English Source Reference:
+                // English Source Reference
                 item {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth()
+                    Surface(
+                        shape = DroidlateShapes.Card,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "English Source Reference:",
+                                text = "English Source Reference",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             entries.forEach { entry ->
                                 val qty = entry.key.substringAfter("#plural#", "other")
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = DroidlateShapes.Inner,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 3.dp)
+                                        .padding(vertical = 3.dp),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
-                                            Text(
-                                                text = qty,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        StatusPill(
+                                            text = qty,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+                                        )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = entry.source,
-                                            style = MaterialTheme.typography.bodySmall
+                                            style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
                                 }
@@ -546,51 +486,57 @@ fun PluralEditorDialog(
                     }
                 }
 
-                // Add Plural Quantity Forms Chips
+                // Add Plural Quantity Forms
                 item {
                     val allCldrQuantities = listOf("zero", "one", "two", "few", "many", "other")
                     val existingQuantities = entries.map { it.key.substringAfter("#plural#") }.toSet()
                     val missingQuantities = allCldrQuantities.filterNot { existingQuantities.contains(it) }
 
                     if (missingQuantities.isNotEmpty()) {
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
+                        Surface(
+                            shape = DroidlateShapes.Card,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Add Language Plural Forms:",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = "Add Language Plural Forms",
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     TextButton(
                                         onClick = { showPluralHelp = true },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                     ) {
                                         Text("Rules & Info", fontSize = 11.sp)
                                     }
                                 }
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(top = 2.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(top = 6.dp),
                                 ) {
                                     items(missingQuantities) { qty ->
                                         val firstRef = entries.firstOrNull()
-                                        SuggestionChip(
+                                        Surface(
+                                            shape = DroidlateShapes.Pill,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             onClick = {
                                                 onAddQuantity(baseKey, qty, firstRef?.source ?: "", firstRef?.sourceHash ?: "")
                                             },
-                                            label = {
-                                                Text("+ $qty", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        )
+                                        ) {
+                                            Text(
+                                                text = "+ $qty",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -598,7 +544,7 @@ fun PluralEditorDialog(
                     }
                 }
 
-                // Active Quantity Cards
+                // Quantity cards
                 items(entries, key = { it.key }) { entry ->
                     PluralQuantityEditorCard(
                         entry = entry,
@@ -610,11 +556,9 @@ fun PluralEditorDialog(
                         onDelete = {
                             onPruneQuantity(entry.key)
                         },
-                        onToggleIgnoreWarning = onToggleIgnoreWarning
+                        onToggleIgnoreWarning = onToggleIgnoreWarning,
                     )
                 }
-
-                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
         }
 
@@ -639,6 +583,8 @@ fun PluralQuantityEditorCard(
     val warnings = remember(entry.source, translationText) {
         PlaceholderValidator.validate(entry.source, translationText)
     }
+    val scheme = MaterialTheme.colorScheme
+    val status = LocalStatusColors.current
 
     LaunchedEffect(entry.key) {
         if (entry.isTranslatable) {
@@ -646,54 +592,40 @@ fun PluralQuantityEditorCard(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+    Surface(
+        shape = DroidlateShapes.Card,
+        color = scheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text(
-                            text = "quantity=\"$quantity\"",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-
+                    StatusPill(
+                        text = "quantity=\"$quantity\"",
+                        color = scheme.onPrimaryContainer,
+                        backgroundColor = scheme.primaryContainer,
+                    )
                     if (quantity == "other") {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "(Required fallback)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
 
-                // Delete button for optional/redundant quantities
                 if (quantity != "other") {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(28.dp)
-                    ) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = "Delete this plural quantity",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
+                            tint = scheme.error,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -701,98 +633,56 @@ fun PluralQuantityEditorCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Source Reference
             if (entry.source.isNotEmpty()) {
                 Text(
                     text = "Source: ${entry.source}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Translation TextField
             OutlinedTextField(
                 value = translationText,
                 onValueChange = { translationText = it },
                 placeholder = { Text("Translation for '$quantity'...") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = DroidlateShapes.Inner,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSave(translationText) })
+                keyboardActions = KeyboardActions(onDone = { onSave(translationText) }),
             )
 
-            // QA Warnings & Ignore Actions
             if (warnings.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    warnings.forEach { w ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = StatusYellow, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(w.message, style = MaterialTheme.typography.labelSmall, color = StatusYellow)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (entry.ignoreWarnings) {
-                            Surface(
-                                color = StatusYellow.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = "Warning Ignored",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = StatusYellow,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            TextButton(onClick = { onToggleIgnoreWarning(entry.key, false) }) {
-                                Text("Re-enable", style = MaterialTheme.typography.labelSmall)
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = { onToggleIgnoreWarning(entry.key, true) },
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text("Ignore Warning", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                WarningsBlock(
+                    warnings = warnings,
+                    entry = entry,
+                    statusColor = status.yellow,
+                    statusBg = status.yellowBg,
+                    onToggleIgnoreWarning = onToggleIgnoreWarning,
+                )
             }
 
-            // Suggestions
             if (suggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(suggestions) { sug ->
-                        SuggestionChip(
-                            onClick = { translationText = sug.text },
-                            label = { Text("${sug.provider}: ${sug.text}", fontSize = 12.sp, maxLines = 1) },
-                            icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary) }
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                SuggestionChipsRow(suggestions = suggestions, onPick = { translationText = it })
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Save Button
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(
                     onClick = { onSave(translationText) },
                     enabled = isDirty,
-                    shape = RoundedCornerShape(8.dp)
+                    shape = DroidlateShapes.Pill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = scheme.primary,
+                        contentColor = scheme.onPrimary,
+                    ),
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (entry.status == "untranslated") "Save" else "Update")
+                    Text(if (entry.status == "untranslated") "Save" else "Update", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -814,6 +704,8 @@ fun StringEditorCard(
     val warnings = remember(entry.source, translationText) {
         PlaceholderValidator.validate(entry.source, translationText)
     }
+    val scheme = MaterialTheme.colorScheme
+    val status = LocalStatusColors.current
 
     LaunchedEffect(entry.key) {
         if (entry.isTranslatable && !entry.isOrphaned) {
@@ -821,67 +713,62 @@ fun StringEditorCard(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth()
+    Surface(
+        shape = DroidlateShapes.Card,
+        color = scheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header: Key & Status Badge
+            // Header: key & status badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = entry.key,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 val (badgeBg, badgeText, badgeColor) = when (entry.status) {
-                    "translated" -> Triple(StatusGreen.copy(alpha = 0.12f), "Translated", StatusGreen)
-                    "outdated" -> Triple(StatusYellow.copy(alpha = 0.15f), "Outdated", StatusYellow)
-                    "orphaned" -> Triple(StatusRed.copy(alpha = 0.15f), "Orphaned", StatusRed)
-                    "readonly" -> Triple(Color.Gray.copy(alpha = 0.15f), "Read-only", Color.Gray)
-                    else -> Triple(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), "Untranslated", MaterialTheme.colorScheme.primary)
+                    "translated" -> Triple(status.greenBg, "Translated", status.green)
+                    "outdated" -> Triple(status.yellowBg, "Outdated", status.yellow)
+                    "orphaned" -> Triple(status.redBg, "Orphaned", status.red)
+                    "readonly" -> Triple(status.grayBg, "Read-only", status.gray)
+                    else -> Triple(scheme.primary.copy(alpha = 0.16f), "Untranslated", scheme.primary)
                 }
 
-                Surface(color = badgeBg, shape = RoundedCornerShape(6.dp)) {
-                    Text(
-                        text = badgeText,
-                        color = badgeColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StatusPill(text = badgeText, color = badgeColor, backgroundColor = badgeBg)
             }
 
-            // Developer Comment (if any)
+            // Developer comment
             if (!entry.comment.isNullOrBlank() && !entry.isOrphaned) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(6.dp)
+                    color = scheme.surfaceContainerHigh,
+                    shape = DroidlateShapes.Inner,
                 ) {
                     Row(
-                        modifier = Modifier.padding(6.dp),
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.padding(8.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp).padding(top = 2.dp)
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp).padding(top = 2.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = entry.comment,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -890,50 +777,50 @@ fun StringEditorCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             if (entry.isOrphaned) {
-                // Orphaned Key Layout
+                // Orphaned key layout
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
-                        color = StatusRed.copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = status.redBg,
+                        shape = DroidlateShapes.Inner,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = StatusRed,
-                                modifier = Modifier.size(18.dp)
+                                tint = status.red,
+                                modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Key was removed from English source XML.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = StatusRed,
-                                fontWeight = FontWeight.Medium
+                                color = status.red,
+                                fontWeight = FontWeight.Medium,
                             )
                         }
                     }
 
                     if (entry.translation.isNotEmpty()) {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            color = scheme.surfaceContainerHigh,
+                            shape = DroidlateShapes.Inner,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = "Current XML Translation:",
+                                    text = "Current XML Translation",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = scheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = entry.translation,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
@@ -941,16 +828,19 @@ fun StringEditorCard(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.End,
                     ) {
                         Button(
                             onClick = onPrune,
-                            colors = ButtonDefaults.buttonColors(containerColor = StatusRed),
-                            shape = RoundedCornerShape(8.dp)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = status.red,
+                                contentColor = Color.White,
+                            ),
+                            shape = DroidlateShapes.Pill,
                         ) {
                             Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Delete / Prune Key")
+                            Text("Delete / Prune Key", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -958,64 +848,57 @@ fun StringEditorCard(
                 // Non-translatable (read-only)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = scheme.surfaceContainerHigh,
+                        shape = DroidlateShapes.Inner,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "Value (Non-Translatable):",
+                                text = "Value (Non-Translatable)",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
+                                color = scheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = entry.source,
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
                     }
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "This string is marked translatable=\"false\" in base XML. It does not require translation.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
+                    Text(
+                        text = "This string is marked translatable=\"false\" in base XML. It does not require translation.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                 }
             } else {
-                // Normal Translatable String Layout
+                // Normal translatable string
                 Column {
-                    // English Source Reference
+                    // English source reference
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        color = scheme.surfaceContainerHigh,
+                        shape = DroidlateShapes.Inner,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(10.dp),
+                                .padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "English (Source):",
+                                    text = "English (Source)",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = scheme.onSurfaceVariant,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = entry.source,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                             IconButton(
@@ -1023,13 +906,13 @@ fun StringEditorCard(
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("Source", entry.source))
                                 },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = "Copy source",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
@@ -1037,123 +920,138 @@ fun StringEditorCard(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Translation Input Field
+                    // Translation input
                     OutlinedTextField(
                         value = translationText,
                         onValueChange = { translationText = it },
                         placeholder = { Text("Enter translated text...") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = DroidlateShapes.Inner,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onSave(translationText) })
+                        keyboardActions = KeyboardActions(onDone = { onSave(translationText) }),
                     )
 
-                    // QA Warnings & Ignore Actions
+                    // Warnings
                     if (warnings.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            warnings.forEach { warning ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Warning,
-                                        contentDescription = null,
-                                        tint = StatusYellow,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = warning.message,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = StatusYellow
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (entry.ignoreWarnings) {
-                                    Surface(
-                                        color = StatusYellow.copy(alpha = 0.12f),
-                                        shape = RoundedCornerShape(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Warning Ignored",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = StatusYellow,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    TextButton(onClick = { onToggleIgnoreWarning(entry.key, false) }) {
-                                        Text("Re-enable Warning", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                } else {
-                                    OutlinedButton(
-                                        onClick = { onToggleIgnoreWarning(entry.key, true) },
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text("Ignore Warning", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Suggestions Chips Row
-                    if (suggestions.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Suggestions (tap to apply):",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        WarningsBlock(
+                            warnings = warnings,
+                            entry = entry,
+                            statusColor = status.yellow,
+                            statusBg = status.yellowBg,
+                            onToggleIgnoreWarning = onToggleIgnoreWarning,
                         )
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            items(suggestions) { sug ->
-                                SuggestionChip(
-                                    onClick = { translationText = sug.text },
-                                    label = {
-                                        Text(
-                                            text = "${sug.provider}: ${sug.text}",
-                                            fontSize = 12.sp,
-                                            maxLines = 1
-                                        )
-                                    },
-                                    icon = {
-                                        Icon(
-                                            imageVector = Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                )
-                            }
-                        }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    // Suggestions
+                    if (suggestions.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Suggestions · tap to apply",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SuggestionChipsRow(suggestions = suggestions, onPick = { translationText = it })
+                    }
 
-                    // Save Action
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.End,
                     ) {
                         Button(
                             onClick = { onSave(translationText) },
                             enabled = isDirty,
-                            shape = RoundedCornerShape(8.dp)
+                            shape = DroidlateShapes.Pill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = scheme.primary,
+                                contentColor = scheme.onPrimary,
+                            ),
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (entry.status == "untranslated") "Save Translation" else "Update")
+                            Text(if (entry.status == "untranslated") "Save Translation" else "Update", fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WarningsBlock(
+    warnings: List<com.droidlate.app.core.util.ValidationWarning>,
+    entry: StringEntry,
+    statusColor: Color,
+    statusBg: Color,
+    onToggleIgnoreWarning: (key: String, ignore: Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        warnings.forEach { w ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = statusColor, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(w.message, style = MaterialTheme.typography.labelSmall, color = statusColor)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (entry.ignoreWarnings) {
+                StatusPill(text = "Warning Ignored", color = statusColor, backgroundColor = statusBg)
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = { onToggleIgnoreWarning(entry.key, false) }) {
+                    Text("Re-enable", style = MaterialTheme.typography.labelSmall)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { onToggleIgnoreWarning(entry.key, true) },
+                    shape = DroidlateShapes.Pill,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text("Ignore Warning", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionChipsRow(
+    suggestions: List<SuggestionItem>,
+    onPick: (String) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(suggestions) { sug ->
+            Surface(
+                shape = DroidlateShapes.Pill,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                onClick = { onPick(sug.text) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "${sug.provider}: ${sug.text}",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 220.dp),
+                    )
                 }
             }
         }
@@ -1164,36 +1062,37 @@ fun StringEditorCard(
 fun EditorHelpDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Translation & QA Rules") },
+        shape = DroidlateShapes.BottomSheet,
+        title = { Text("Translation & QA Rules", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 EditorHelpRuleRow(
                     rule = "Placeholders",
-                    description = "Keep all format specifiers (%s, %d, %1\$s) matching the English source count."
+                    description = "Keep all format specifiers (%s, %d, %1\$s) matching the English source count.",
                 )
                 EditorHelpRuleRow(
                     rule = "Apostrophes",
-                    description = "Escape single quotes (don\\'t) or wrap the whole string in double quotes (\"don't\")."
+                    description = "Escape single quotes (don\\'t) or wrap the whole string in double quotes (\"don't\").",
                 )
                 EditorHelpRuleRow(
                     rule = "HTML Tags",
-                    description = "Tags like <b>, <i>, and <font> are preserved in XML automatically."
+                    description = "Tags like <b>, <i>, and <font> are preserved in XML automatically.",
                 )
                 EditorHelpRuleRow(
                     rule = "Plurals",
-                    description = "Tap 'Edit Plurals' to customize quantity forms (one, other, few, many)."
+                    description = "Tap 'Edit Plurals' to customize quantity forms (one, other, few, many).",
                 )
                 EditorHelpRuleRow(
                     rule = "Ignore Warning",
-                    description = "Tap 'Ignore Warning' if a format difference is intentional (reversible anytime)."
+                    description = "Tap 'Ignore Warning' if a format difference is intentional (reversible anytime).",
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Close", fontWeight = FontWeight.SemiBold)
             }
-        }
+        },
     )
 }
 
@@ -1201,26 +1100,26 @@ fun EditorHelpDialog(onDismiss: () -> Unit) {
 fun EditorHelpRuleRow(rule: String, description: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
+                .padding(top = 6.dp)
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .align(Alignment.CenterVertically)
+                .background(MaterialTheme.colorScheme.primary),
         )
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = rule,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -1230,36 +1129,37 @@ fun EditorHelpRuleRow(rule: String, description: String) {
 fun PluralHelpDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Language Plural Rules (CLDR)") },
+        shape = DroidlateShapes.BottomSheet,
+        title = { Text("Language Plural Rules (CLDR)", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Not all languages have the same number of plural forms:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 EditorHelpRuleRow(
                     rule = "English (2 forms)",
-                    description = "Uses only 'one' (1 item) and 'other' (0, 2, 3+ items)."
+                    description = "Uses only 'one' (1 item) and 'other' (0, 2, 3+ items).",
                 )
                 EditorHelpRuleRow(
                     rule = "Asian Languages (1 form)",
-                    description = "Languages like Chinese, Japanese, and Vietnamese only use 'other'."
+                    description = "Languages like Chinese, Japanese, and Vietnamese only use 'other'.",
                 )
                 EditorHelpRuleRow(
                     rule = "Slavic & Arabic (3 to 6 forms)",
-                    description = "Russian, Polish, and Ukrainian require 3-4 forms (one, few, many, other). Arabic uses all 6."
+                    description = "Russian, Polish, and Ukrainian require 3-4 forms (one, few, many, other). Arabic uses all 6.",
                 )
                 EditorHelpRuleRow(
                     rule = "Check Your Language",
-                    description = "Search online for Unicode CLDR plural rules for your language to see which exact forms are required."
+                    description = "Search online for Unicode CLDR plural rules for your language to see which exact forms are required.",
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got It")
+                Text("Got It", fontWeight = FontWeight.SemiBold)
             }
-        }
+        },
     )
 }

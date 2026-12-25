@@ -5,12 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,22 +19,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.HelpOutline
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -44,27 +40,22 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,13 +76,21 @@ import androidx.compose.ui.unit.sp
 import com.droidlate.app.core.model.ExportResult
 import com.droidlate.app.core.model.LanguageInfo
 import com.droidlate.app.core.model.ProjectInfo
-import com.droidlate.app.ui.theme.StatusGreen
-import com.droidlate.app.ui.theme.StatusRed
-import com.droidlate.app.ui.theme.StatusYellow
+import com.droidlate.app.ui.components.EmptyOrLoadingState
+import com.droidlate.app.ui.components.LargeTopBar
+import com.droidlate.app.ui.components.MetaChip
+import com.droidlate.app.ui.components.MonogramTile
+import com.droidlate.app.ui.components.SearchField
+import com.droidlate.app.ui.components.SelectableChip
+import com.droidlate.app.ui.components.SlimProgressBar
+import com.droidlate.app.ui.components.StatusPill
+import com.droidlate.app.ui.components.TonalCard
+import com.droidlate.app.ui.components.safeBottomInset
+import com.droidlate.app.ui.theme.DroidlateShapes
+import com.droidlate.app.ui.theme.LocalStatusColors
 import kotlinx.coroutines.launch
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     projectId: String,
@@ -107,6 +107,7 @@ fun DashboardScreen(
     val syncSuccessMessage by viewModel.syncSuccessMessage.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val pinnedLanguages by viewModel.pinnedLanguages.collectAsState()
+    val status = LocalStatusColors.current
 
     var showAddLanguageDialog by remember { mutableStateOf(false) }
     var showSyncConfirmDialog by remember { mutableStateOf(false) }
@@ -168,59 +169,43 @@ fun DashboardScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = project?.name ?: "Project Dashboard",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val activeRel = project?.let { proj ->
-                            try {
-                                val rel = proj.activeResDir.relativeTo(proj.rootDir).path.replace("\\", "/")
-                                val parts = rel.split("/")
-                                if (parts.size > 2 && parts[0].contains("-")) parts.drop(1).joinToString("/") else rel
-                            } catch (_: Exception) {
-                                proj.activeResDir.name
-                            }
-                        } ?: "Resource Workspace"
-                        Text(
-                            text = activeRel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            LargeTopBar(
+                title = project?.name ?: "Project Dashboard",
+                subtitle = project?.let { proj ->
+                    try {
+                        val rel = proj.activeResDir.relativeTo(proj.rootDir).path.replace("\\", "/")
+                        val parts = rel.split("/")
+                        if (parts.size > 2 && parts[0].contains("-")) parts.drop(1).joinToString("/") else rel
+                    } catch (_: Exception) {
+                        proj.activeResDir.name
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+                } ?: "Resource Workspace",
+                onBack = onNavigateBack,
                 actions = {
-                    // Sync with GitHub action
-                    IconButton(
+                    FilledIconButton(
                         onClick = {
-                            if (project?.isLocal == true) {
-                                showLinkAndSyncDialog = true
-                            } else {
-                                showSyncConfirmDialog = true
-                            }
+                            if (project?.isLocal == true) showLinkAndSyncDialog = true
+                            else showSyncConfirmDialog = true
                         },
-                        enabled = !isSyncing && !isLoading
+                        enabled = !isSyncing && !isLoading,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        ),
+                        modifier = Modifier.size(42.dp),
                     ) {
                         if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.Sync, contentDescription = "Sync from GitHub")
+                            Icon(Icons.Default.Sync, contentDescription = "Sync from GitHub", modifier = Modifier.size(21.dp))
                         }
                     }
                     IconButton(onClick = { viewModel.fetchLanguages() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = MaterialTheme.colorScheme.secondary)
                     }
                     IconButton(
                         onClick = {
@@ -229,39 +214,35 @@ fun DashboardScreen(
                                 showExportOptionsDialog = true
                             }
                         },
-                        enabled = !isExporting && languages.isNotEmpty()
+                        enabled = !isExporting && languages.isNotEmpty(),
                     ) {
                         if (isExporting) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.FileDownload, contentDescription = "Export Translations")
+                            Icon(Icons.Default.FileDownload, contentDescription = "Export Translations", tint = MaterialTheme.colorScheme.secondary)
                         }
                     }
                     IconButton(onClick = { showDashboardHelpDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.HelpOutline,
                             contentDescription = "Dashboard Guide",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.secondary,
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddLanguageDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Language")
+                Icon(Icons.Default.Add, contentDescription = "Add Language", modifier = Modifier.size(28.dp))
             }
-        }
+        },
     ) { paddingValues ->
-
-
         if (isLoading && languages.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -271,21 +252,22 @@ fun DashboardScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .safeBottomInset(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Multi-module selector chip row (if project has multiple res dirs)
+                // Multi-module selector chips
                 if ((project?.availableResDirPaths?.size ?: 0) > 1) {
                     item {
-                        Column(modifier = Modifier.padding(top = 8.dp)) {
+                        Column(modifier = Modifier.padding(top = 2.dp)) {
                             Text(
-                                text = "Resource Module:",
+                                text = "Resource Module",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 4.dp)
+                                modifier = Modifier.padding(top = 8.dp),
                             ) {
                                 items(project!!.availableResDirPaths) { resPath ->
                                     val isSelected = resPath == project!!.activeResDirPath
@@ -296,10 +278,10 @@ fun DashboardScreen(
                                     } catch (_: Exception) {
                                         File(resPath).parentFile?.name?.let { "$it/res" } ?: "res"
                                     }
-                                    FilterChip(
+                                    SelectableChip(
                                         selected = isSelected,
                                         onClick = { viewModel.switchResModule(resPath) },
-                                        label = { Text(chipLabel) }
+                                        label = chipLabel,
                                     )
                                 }
                             }
@@ -307,112 +289,95 @@ fun DashboardScreen(
                     }
                 }
 
-
-                // Summary Card
+                // Summary card
                 item {
                     val totalKeys = languages.firstOrNull()?.total ?: 0
                     val avgProgress = if (languages.isNotEmpty()) languages.map { it.progress }.average().toInt() else 0
                     val totalOutdated = languages.sumOf { it.outdated }
 
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                    TonalCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(modifier = Modifier.padding(18.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Localization Progress",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
                                     )
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "$totalKeys source string keys across ${languages.size} locales",
+                                        text = "$totalKeys source keys across ${languages.size} locales",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Text(
                                     text = "$avgProgress%",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                            LinearProgressIndicator(
-                                progress = { avgProgress / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                            SlimProgressBar(
+                                progress = avgProgress / 100f,
+                                height = 8,
                             )
 
                             if (totalOutdated > 0) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Warning,
-                                        contentDescription = null,
-                                        tint = StatusYellow,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "$totalOutdated outdated strings need re-translation",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = StatusYellow
-                                    )
-                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                StatusPill(
+                                    text = "$totalOutdated outdated strings need re-translation",
+                                    color = status.yellow,
+                                    backgroundColor = status.yellowBg,
+                                )
                             }
                         }
                     }
                 }
 
-                // Search Bar
+                // Search field
                 item {
-                    OutlinedTextField(
+                    SearchField(
                         value = searchQuery,
                         onValueChange = { viewModel.onSearchQueryChanged(it) },
-                        placeholder = { Text("Filter languages (e.g. 'es', 'fr')...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+                        placeholder = "Filter languages (e.g. 'es', 'fr')...",
+                        leadingIcon = Icons.Default.Search,
                     )
                 }
 
-                // Languages List
+                // Language list header
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Languages",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        MetaChip(text = "${filteredLanguages.size} shown")
+                    }
+                }
+
                 if (filteredLanguages.isEmpty()) {
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = if (searchQuery.isNotEmpty()) "No matching languages" else "No target languages found",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Tap the + button below to add your first language.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                        }
+                        EmptyOrLoadingState(
+                            icon = Icons.Default.Search,
+                            title = if (searchQuery.isNotEmpty()) "No matching languages" else "No target languages found",
+                            message = "Tap the + button below to add your first language.",
+                            pulsing = false,
+                        )
                     }
                 } else {
                     items(filteredLanguages, key = { it.folder }) { lang ->
@@ -420,13 +385,9 @@ fun DashboardScreen(
                             language = lang,
                             isPinned = pinnedLanguages.contains(lang.folder),
                             onTogglePin = { viewModel.togglePinLanguage(lang.folder) },
-                            onClick = { onLanguageSelected(lang.folder) }
+                            onClick = { onLanguageSelected(lang.folder) },
                         )
                     }
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(80.dp)) // Space for FAB
                 }
             }
         }
@@ -439,7 +400,7 @@ fun DashboardScreen(
                 viewModel.addLanguage(localeCode) {
                     showAddLanguageDialog = false
                 }
-            }
+            },
         )
     }
 
@@ -454,7 +415,7 @@ fun DashboardScreen(
             onChangeRepo = {
                 showSyncConfirmDialog = false
                 showLinkAndSyncDialog = true
-            }
+            },
         )
     }
 
@@ -466,7 +427,7 @@ fun DashboardScreen(
             onConfirm = { urlInput ->
                 showLinkAndSyncDialog = false
                 viewModel.linkAndSyncWithGitHub(urlInput)
-            }
+            },
         )
     }
 
@@ -483,7 +444,7 @@ fun DashboardScreen(
             onSaveToStorage = {
                 showExportOptionsDialog = false
                 createDocumentLauncher.launch(pendingExportResult!!.zipFile.name)
-            }
+            },
         )
     }
 
@@ -501,16 +462,17 @@ fun ExportOptionsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DroidlateShapes.BottomSheet,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.FileDownload,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(24.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Export Translations")
+                Text("Export Translations", fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -518,35 +480,35 @@ fun ExportOptionsDialog(
                 Text(
                     text = "Packaged translation resources and metadata ledger.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = DroidlateShapes.Inner,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = exportResult.zipFile.name,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = "Includes ${exportResult.fileCount} files (strings.xml + .translation_metadata)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val sizeKb = (exportResult.totalSizeBytes / 1024.0).let { "%.1f KB".format(it) }
                         Text(
                             text = "Archive size: $sizeKb",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -556,21 +518,21 @@ fun ExportOptionsDialog(
                 Button(
                     onClick = onSaveToStorage,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = DroidlateShapes.Pill,
                 ) {
                     Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save to Device Storage")
+                    Text("Save to Device Storage", fontWeight = FontWeight.SemiBold)
                 }
 
-                androidx.compose.material3.OutlinedButton(
+                OutlinedButton(
                     onClick = onShare,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = DroidlateShapes.Pill,
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share via App")
+                    Text("Share via App", fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -579,10 +541,9 @@ fun ExportOptionsDialog(
             TextButton(onClick = onDismiss) {
                 Text("Close")
             }
-        }
+        },
     )
 }
-
 
 @Composable
 fun SyncConfirmDialog(
@@ -594,39 +555,40 @@ fun SyncConfirmDialog(
     val repoLabel = if (!project.branch.isNullOrBlank()) "${project.owner}/${project.repo}@${project.branch}" else "${project.owner}/${project.repo}"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sync with Upstream GitHub") },
+        shape = DroidlateShapes.BottomSheet,
+        title = { Text("Sync with Upstream GitHub", fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
                     text = "Pull latest commits from '$repoLabel'?",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "• Base English string files will be updated to detect new, modified, and deleted keys.\n• All existing target translations in 'values-*/' and metadata are 100% preserved.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 TextButton(
                     onClick = onChangeRepo,
-                    modifier = Modifier.align(Alignment.End)
+                    modifier = Modifier.align(Alignment.End),
                 ) {
                     Text("Change Repository / Branch", style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) {
-                Text("Sync Now")
+            Button(onClick = onConfirm, shape = DroidlateShapes.Pill) {
+                Text("Sync Now", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }
 
@@ -642,8 +604,12 @@ fun LinkAndSyncDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DroidlateShapes.BottomSheet,
         title = {
-            Text(if (isLocalProject) "Link Upstream Repository" else "Change Upstream Repository")
+            Text(
+                text = if (isLocalProject) "Link Upstream Repository" else "Change Upstream Repository",
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
             Column {
@@ -654,7 +620,7 @@ fun LinkAndSyncDialog(
                         "Enter the GitHub repository URL or shorthand to sync this project with."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedTextField(
@@ -663,6 +629,7 @@ fun LinkAndSyncDialog(
                     placeholder = { Text("e.g. estiaksoyeb/TypeAssist") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = DroidlateShapes.Inner,
                     trailingIcon = {
                         IconButton(
                             onClick = {
@@ -675,36 +642,41 @@ fun LinkAndSyncDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentPaste,
-                                contentDescription = "Paste from clipboard"
+                                contentDescription = "Paste from clipboard",
                             )
                         }
-                    }
+                    },
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Formats: 'owner/repo', 'owner/repo@branch', or full GitHub URL.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = { if (urlInput.isNotBlank()) onConfirm(urlInput) },
-                enabled = urlInput.isNotBlank()
+                enabled = urlInput.isNotBlank(),
+                shape = DroidlateShapes.Pill,
             ) {
-                Text(if (isLocalProject) "Link & Sync" else "Update & Sync")
+                Text(if (isLocalProject) "Link & Sync" else "Update & Sync", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }
 
-
+/**
+ * The MPVRex-style folder card, applied to a target language: a rounded
+ * monogram tile on the left, the folder name and metadata chips on the right,
+ * and the progress pill + bar underneath.
+ */
 @Composable
 fun LanguageCardItem(
     language: LanguageInfo,
@@ -712,149 +684,121 @@ fun LanguageCardItem(
     onTogglePin: () -> Unit = {},
     onClick: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isPinned) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-            else MaterialTheme.colorScheme.surface
-        ),
-        border = if (isPinned) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
+    val scheme = MaterialTheme.colorScheme
+    val status = LocalStatusColors.current
+    val complete = language.progress == 100
+
+    val container = if (isPinned) scheme.primaryContainer.copy(alpha = 0.35f) else scheme.surfaceContainerLow
+    val tileColor = if (complete) status.green else scheme.primary
+    val tileContainer = if (complete) status.greenBg else scheme.primaryContainer
+
+    TonalCard(
+        modifier = Modifier.clickable(onClick = onClick),
+        containerColor = container,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (language.progress == 100) StatusGreen.copy(alpha = 0.15f)
-                                else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MonogramTile(
+                    text = language.locale.take(2).uppercase().ifBlank { language.folder.take(2).uppercase() },
+                    tint = if (complete) tileColor else scheme.onPrimaryContainer,
+                    container = tileContainer,
+                    size = 52,
+                )
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = language.locale.take(2).uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = language.folder,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (language.progress == 100) StatusGreen else MaterialTheme.colorScheme.primary
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = language.folder,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (isPinned) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                    shape = RoundedCornerShape(4.dp)
-                                ) {
-                                    Text(
-                                        text = "PINNED",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
+                        if (isPinned) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                color = scheme.primary.copy(alpha = 0.18f),
+                                shape = DroidlateShapes.Pill,
+                            ) {
+                                Text(
+                                    text = "PINNED",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.primary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
                             }
                         }
-                        Text(
-                            text = "${language.translated} of ${language.total} translated",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MetaChip(text = "${language.translated} of ${language.total}")
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${language.progress}%",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (language.progress == 100) StatusGreen else MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (complete) status.green else scheme.primary,
                     )
                     IconButton(
                         onClick = onTogglePin,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
                             contentDescription = if (isPinned) "Unpin language" else "Pin language",
-                            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                            modifier = Modifier.size(18.dp)
+                            tint = if (isPinned) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            LinearProgressIndicator(
-                progress = { language.progress / 100f },
-                color = if (language.progress == 100) StatusGreen else MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+            SlimProgressBar(
+                progress = language.progress / 100f,
+                color = if (complete) status.green else scheme.primary,
+                trackColor = scheme.surfaceContainerHighest,
             )
 
-            // Status badges
             if (language.untranslated > 0 || language.outdated > 0 || language.orphaned > 0) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (language.untranslated > 0) {
-                        BadgePill(text = "${language.untranslated} untranslated", color = MaterialTheme.colorScheme.primary)
+                        StatusPill(
+                            text = "${language.untranslated} untranslated",
+                            color = scheme.primary,
+                            backgroundColor = scheme.primary.copy(alpha = 0.14f),
+                        )
                     }
                     if (language.outdated > 0) {
-                        BadgePill(text = "${language.outdated} outdated", color = StatusYellow)
+                        StatusPill(
+                            text = "${language.outdated} outdated",
+                            color = status.yellow,
+                            backgroundColor = status.yellowBg,
+                        )
                     }
                     if (language.orphaned > 0) {
-                        BadgePill(text = "${language.orphaned} orphaned", color = StatusRed)
+                        StatusPill(
+                            text = "${language.orphaned} orphaned",
+                            color = status.red,
+                            backgroundColor = status.redBg,
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun BadgePill(text: String, color: Color) {
-    Surface(
-        color = color.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(6.dp)
-    ) {
-        Text(
-            text = text,
-            color = color,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-        )
     }
 }
 
@@ -868,13 +812,14 @@ fun AddLanguageDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add New Language") },
+        shape = DroidlateShapes.BottomSheet,
+        title = { Text("Add New Language", fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
                     text = "Enter an Android locale code (e.g. 'es', 'fr', 'zh-rCN').",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
@@ -882,23 +827,33 @@ fun AddLanguageDialog(
                     onValueChange = { localeInput = it.trim() },
                     placeholder = { Text("e.g. es") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = DroidlateShapes.Inner,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Common Locales:",
+                    text = "Common Locales",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                 ) {
                     items(commonLocales) { loc ->
-                        SuggestionChip(
+                        Surface(
+                            shape = DroidlateShapes.Pill,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { localeInput = loc },
-                            label = { Text(loc, fontSize = 12.sp) }
-                        )
+                        ) {
+                            Text(
+                                text = loc,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -906,16 +861,17 @@ fun AddLanguageDialog(
         confirmButton = {
             Button(
                 onClick = { if (localeInput.isNotBlank()) onConfirm(localeInput) },
-                enabled = localeInput.isNotBlank()
+                enabled = localeInput.isNotBlank(),
+                shape = DroidlateShapes.Pill,
             ) {
-                Text("Create")
+                Text("Create", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }
 
@@ -923,41 +879,42 @@ fun AddLanguageDialog(
 fun DashboardHelpDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Dashboard Guide") },
+        shape = DroidlateShapes.BottomSheet,
+        title = { Text("Dashboard Guide", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DashboardHelpRow(
                     icon = Icons.Default.Add,
                     title = "Add Language",
-                    description = "Tap '+' to add a new target locale (e.g. 'es', 'fr', 'pt-rBR')."
+                    description = "Tap '+' to add a new target locale (e.g. 'es', 'fr', 'pt-rBR').",
                 )
                 DashboardHelpRow(
                     icon = Icons.Default.ChevronRight,
                     title = "Translate",
-                    description = "Tap any language card to open and edit strings."
+                    description = "Tap any language card to open and edit strings.",
                 )
                 DashboardHelpRow(
                     icon = Icons.Default.Sync,
                     title = "Sync",
-                    description = "Pull latest source updates from GitHub without overwriting translations."
+                    description = "Pull latest source updates from GitHub without overwriting translations.",
                 )
                 DashboardHelpRow(
                     icon = Icons.Default.FileDownload,
                     title = "Export",
-                    description = "Package all translated strings.xml files into a ZIP archive."
+                    description = "Package all translated strings.xml files into a ZIP archive.",
                 )
                 DashboardHelpRow(
                     icon = Icons.Default.Folder,
                     title = "Modules",
-                    description = "Switch resource folders using the top chips in multi-module projects."
+                    description = "Switch resource folders using the top chips in multi-module projects.",
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Close", fontWeight = FontWeight.SemiBold)
             }
-        }
+        },
     )
 }
 
@@ -969,20 +926,20 @@ fun DashboardHelpRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(32.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(16.dp),
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
@@ -990,12 +947,12 @@ fun DashboardHelpRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
